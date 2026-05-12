@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>미국 주식 대시보드</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --card-border: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent-blue: #58a6ff;
+      --accent-green: #3fb950;
+      --accent-red: #f85149;
+      --accent-yellow: #d29922;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 28px 32px;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    #update-time {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* ---- API Notice ---- */
+    #api-notice {
+      display: none;
+      background: #1c1400;
+      border: 1px solid var(--accent-yellow);
+      border-radius: 10px;
+      padding: 16px 20px;
+      font-size: 13px;
+      color: var(--accent-yellow);
+      margin-bottom: 20px;
+    }
+
+    #api-notice a { color: var(--accent-blue); text-decoration: underline; }
+
+    #api-notice .key-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    #api-notice input {
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      color: var(--text-primary);
+      padding: 7px 12px;
+      font-size: 13px;
+      font-family: monospace;
+      outline: none;
+    }
+
+    #api-notice input:focus { border-color: var(--accent-blue); }
+
+    #api-notice button {
+      background: var(--accent-blue);
+      border: none;
+      border-radius: 6px;
+      color: #0d1117;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ---- Top Grid ---- */
+    .grid-top {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 22px 24px 16px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 18px;
+    }
+
+    .source-tag {
+      font-size: 11px;
+      color: #484f58;
+      margin-top: 14px;
+    }
+
+    /* ---- Fear & Greed ---- */
+    .fg-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #gauge-canvas {
+      display: block;
+    }
+
+    .fg-score {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1;
+      margin-top: 6px;
+    }
+
+    .fg-rating {
+      font-size: 15px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      font-weight: 500;
+    }
+
+    /* ---- High Yield Spread ---- */
+    .spread-value {
+      font-size: 54px;
+      font-weight: 700;
+      color: var(--accent-blue);
+      line-height: 1;
+    }
+
+    .spread-unit {
+      font-size: 15px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .spread-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 14px;
+      line-height: 1.6;
+    }
+
+    /* ---- Treasury Yields ---- */
+    .yield-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .yield-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .yield-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .yield-value {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--accent-blue);
+    }
+
+    /* ---- SOXX Card ---- */
+    .soxx-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 22px 24px 16px;
+    }
+
+    .soxx-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .tab-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+      padding: 5px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .tab-btn:hover {
+      background: #21262d;
+      color: var(--text-primary);
+      border-color: #8b949e;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #0d1117;
+      font-weight: 700;
+    }
+
+    #tv-container {
+      height: 480px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0d1117;
+    }
+
+    /* ---- Clickable card ---- */
+    .card-link {
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .card-link:hover {
+      border-color: #58a6ff;
+      transform: translateY(-2px);
+    }
+
+    /* ---- State classes ---- */
+    .state-loading { color: var(--text-secondary); }
+    .state-error   { color: var(--accent-red) !important; font-size: 14px; }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 900px) {
+      .grid-top { grid-template-columns: 1fr; }
+      body { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🇺🇸 미국 주식 대시보드</h1>
+  <span id="update-time">로딩 중...</span>
+</header>
+
+<div id="api-notice">
+  ⚠️ <strong>FRED API 키가 필요합니다.</strong>
+  국채금리 데이터를 불러오려면 무료 키가 필요해요.
+  (<a href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank">무료 발급 →</a>)
+  <div class="key-row">
+    <input id="fred-key-input" type="text" placeholder="FRED API 키를 입력하세요 (예: abc123...)" />
+    <button onclick="saveFredKey()">저장 후 로드</button>
+  </div>
+</div>
+
+<div class="grid-top">
+
+  <!-- Fear & Greed -->
+  <div class="card fg-card">
+    <div class="card-title">공포·탐욕 지수 (Fear &amp; Greed Index)</div>
+    <canvas id="gauge-canvas" width="240" height="140"></canvas>
+    <div class="fg-score state-loading" id="fg-score">--</div>
+    <div class="fg-rating" id="fg-rating">로딩 중...</div>
+    <div class="source-tag">출처: CNN Money</div>
+  </div>
+
+  <!-- High Yield Spread -->
+  <div class="card card-link" onclick="window.open('https://fred.stlouisfed.org/series/BAMLH0A0HYM2','_blank')">
+    <div class="card-title">하이일드 스프레드 (High Yield Spread)</div>
+    <div class="spread-value state-loading" id="hy-value">--</div>
+    <div class="spread-unit">% (Option-Adjusted Spread)</div>
+    <div class="spread-desc">
+      ICE BofA US High Yield Index<br>
+      투기등급 회사채와 국채 간 금리 차이
+    </div>
+    <div class="source-tag">
+      출처: ICE BofA / FRED
+      <span style="color:#58a6ff;margin-left:6px;">↗ 클릭하면 상세 그래프</span>
+    </div>
+  </div>
+
+  <!-- Treasury Yields -->
+  <div class="card">
+    <div class="card-title">미국 국채 금리 (Treasury Yields)</div>
+    <div class="yield-row">
+      <span class="yield-label">2년물</span>
+      <span class="yield-value state-loading" id="dgs2">--%</span>
+    </div>
+    <div class="yield-row">
+      <span class="yield-label">10년물</span>
+      <span class="yield-value state-loading" id="dgs10">--%</span>
+    </div>
+    <div class="yield-row">
+      <span class="yield-label">30년물</span>
+      <span class="yield-value state-loading" id="dgs30">--%</span>
+    </div>
+    <div class="source-tag">출처: U.S. Dept. of Treasury / Federal Reserve Bank of St. Louis (FRED)</div>
+  </div>
+
+</div>
+
+<!-- SOXX Chart -->
+<div class="soxx-card">
+  <div class="soxx-header">
+    <div class="card-title" style="margin-bottom:0">
+      SOXX · iShares Semiconductor ETF 주가 추이
+    </div>
+    <div class="tab-group">
+      <button class="tab-btn active" data-range="1D" data-interval="1">1일</button>
+      <button class="tab-btn" data-range="5D" data-interval="15">1주</button>
+      <button class="tab-btn" data-range="1M" data-interval="60">1개월</button>
+      <button class="tab-btn" data-range="12M" data-interval="D">1년</button>
+    </div>
+  </div>
+  <div id="tv-container"></div>
+  <div class="source-tag">출처: TradingView / Nasdaq · iShares PHLX Semiconductor ETF (SOXX)</div>
+</div>
+
+<script>
+  // FRED API 키: localStorage 우선, 없으면 빈 문자열
+  const FRED_API_KEY = localStorage.getItem('fredApiKey') || '';
+
+  function saveFredKey() {
+    const val = document.getElementById('fred-key-input').value.trim();
+    if (!val) return;
+    localStorage.setItem('fredApiKey', val);
+    location.reload();
+  }
+
+  // ============================================================
+  //  Fear & Greed 게이지
+  // ============================================================
+  const GAUGE = {
+    cx: 120, cy: 128, r: 95, lw: 16,
+    zones: [
+      { from: 0,  to: 25,  color: '#8B0000', label: '극단적 공포',   en: 'extreme_fear'  },
+      { from: 25, to: 45,  color: '#FF4500', label: '공포',          en: 'fear'          },
+      { from: 45, to: 55,  color: '#FFD700', label: '중립',          en: 'neutral'       },
+      { from: 55, to: 75,  color: '#6BBF6B', label: '탐욕',          en: 'greed'         },
+      { from: 75, to: 100, color: '#228B22', label: '극단적 탐욕',   en: 'extreme_greed' },
+    ],
+  };
+
+  function scoreToAngle(score) {
+    return Math.PI * (1 + score / 100);
+  }
+
+  function drawGauge(score) {
+    const canvas = document.getElementById('gauge-canvas');
+    const ctx = canvas.getContext('2d');
+    const { cx, cy, r, lw, zones } = GAUGE;
+
+    ctx.clearRect(0, 0, 240, 140);
+
+    // Background track
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI, 2 * Math.PI, false);
+    ctx.strokeStyle = '#21262d';
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'butt';
+    ctx.stroke();
+
+    // Colored zone arcs
+    zones.forEach(z => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, scoreToAngle(z.from), scoreToAngle(z.to), false);
+      ctx.strokeStyle = z.color;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'butt';
+      ctx.stroke();
+    });
+
+    // Needle
+    if (score !== null && !isNaN(score)) {
+      const angle = scoreToAngle(score);
+      const len = r - lw / 2 - 2;
+      const nx = cx + len * Math.cos(angle);
+      const ny = cy + len * Math.sin(angle);
+
+      ctx.shadowColor = 'rgba(255,255,255,0.4)';
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(nx, ny);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+
+    // Zone labels: 극단 공포 / 탐욕
+    ctx.fillStyle = '#484f58';
+    ctx.font = '10px Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('공포', 8, cy + 18);
+    ctx.textAlign = 'right';
+    ctx.fillText('탐욕', 232, cy + 18);
+  }
+
+  function getFGColor(score) {
+    if (score < 25) return '#8B0000';
+    if (score < 45) return '#FF4500';
+    if (score < 55) return '#FFD700';
+    if (score < 75) return '#6BBF6B';
+    return '#228B22';
+  }
+
+  function getFGLabel(rating) {
+    const zone = GAUGE.zones.find(z => z.en === rating);
+    return zone ? zone.label : rating;
+  }
+
+  async function fetchFearGreed() {
+    const CNN_URL = 'https://production.dataviz.cnn.io/index/fearandgreed/graphdata';
+
+    // 여러 프록시를 순서대로 시도
+    const attempts = [
+      () => fetch(CNN_URL),                                                                          // 직접 요청
+      () => fetch('https://corsproxy.io/?' + encodeURIComponent(CNN_URL)),                          // corsproxy.io (raw)
+      () => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(CNN_URL)),             // allorigins raw
+      () => fetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(CNN_URL)),        // codetabs
+    ];
+
+    for (const attempt of attempts) {
+      try {
+        const res = await attempt();
+        if (!res.ok) continue;
+        const text = await res.text();
+        let parsed;
+        try { parsed = JSON.parse(text); } catch { continue; }
+
+        // allorigins /get 포맷 대응 (contents 래핑)
+        const fg = parsed.fear_and_greed
+          || (parsed.contents && JSON.parse(parsed.contents).fear_and_greed);
+        if (!fg) continue;
+
+        const score = Math.round(fg.score);
+        const scoreEl = document.getElementById('fg-score');
+        scoreEl.textContent = score;
+        scoreEl.style.color = getFGColor(score);
+        scoreEl.classList.remove('state-loading');
+        document.getElementById('fg-rating').textContent = getFGLabel(fg.rating);
+        drawGauge(score);
+        return;
+      } catch { continue; }
+    }
+
+    // 모든 시도 실패
+    document.getElementById('fg-score').textContent = 'N/A';
+    document.getElementById('fg-score').classList.add('state-error');
+    document.getElementById('fg-rating').textContent = '연결 실패 (새로고침 시도)';
+    drawGauge(null);
+  }
+
+  // ============================================================
+  //  FRED API
+  // ============================================================
+  async function fetchFRED(seriesId, elementId, fmt) {
+    const el = document.getElementById(elementId);
+    const apiUrl = `https://api.stlouisfed.org/fred/series/observations`
+      + `?series_id=${seriesId}&api_key=${FRED_API_KEY}`
+      + `&limit=10&sort_order=desc&file_type=json`;
+
+    const attempts = [
+      () => fetch(apiUrl),
+      () => fetch('https://corsproxy.io/?' + encodeURIComponent(apiUrl)),
+      () => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(apiUrl)),
+    ];
+
+    for (const attempt of attempts) {
+      try {
+        const res = await attempt();
+        if (!res.ok) continue;
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); } catch { continue; }
+
+        if (data.error_code || data.error_message) continue;
+
+        const observations = data.observations || [];
+        const obs = observations.find(o => o.value !== '.' && o.value !== '');
+        if (!obs) continue;
+
+        el.textContent = fmt(parseFloat(obs.value));
+        el.classList.remove('state-loading', 'state-error');
+        return;
+      } catch { continue; }
+    }
+
+    el.textContent = 'N/A';
+    el.classList.remove('state-loading');
+    el.classList.add('state-error');
+  }
+
+  // ============================================================
+  //  High Yield Spread — FRED 내부 CSV 엔드포인트 사용 (API 키·약관 불필요)
+  // ============================================================
+  async function fetchHighYieldSpread() {
+    const el = document.getElementById('hy-value');
+    const csvUrl = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2';
+    const proxies = [
+      'https://corsproxy.io/?' + encodeURIComponent(csvUrl),
+      'https://api.allorigins.win/raw?url=' + encodeURIComponent(csvUrl),
+      'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(csvUrl),
+    ];
+
+    for (const proxyUrl of proxies) {
+      try {
+        const res = await fetch(proxyUrl);
+        if (!res.ok) continue;
+        const text = await res.text();
+
+        // CSV 마지막 유효 행 파싱 (DATE,VALUE)
+        const lines = text.trim().split('\n').filter(l => l.trim() && !l.startsWith('DATE'));
+        let latest = null;
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const parts = lines[i].split(',');
+          if (parts[1] && parts[1].trim() !== '.') {
+            latest = { date: parts[0].trim(), value: parseFloat(parts[1].trim()) };
+            break;
+          }
+        }
+        if (!latest) continue;
+
+        el.textContent = latest.value.toFixed(2) + '%';
+        el.classList.remove('state-loading', 'state-error');
+        return;
+      } catch { continue; }
+    }
+
+    el.textContent = 'N/A';
+    el.classList.remove('state-loading');
+    el.classList.add('state-error');
+  }
+
+  // ============================================================
+  //  TradingView SOXX Widget
+  // ============================================================
+  function loadTradingViewWidget(range, interval) {
+    const container = document.getElementById('tv-container');
+    container.innerHTML = '';
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'tradingview-widget-container';
+    wrapper.style.height = '100%';
+    wrapper.style.width = '100%';
+
+    const inner = document.createElement('div');
+    inner.className = 'tradingview-widget-container__widget';
+    inner.style.height = '100%';
+    inner.style.width = '100%';
+    wrapper.appendChild(inner);
+
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    script.async = true;
+    script.textContent = JSON.stringify({
+      autosize: true,
+      symbol: 'NASDAQ:SOXX',
+      range: range,
+      interval: interval,
+      timezone: 'America/New_York',
+      theme: 'dark',
+      style: '1',
+      locale: 'en',
+      backgroundColor: '#161b22',
+      gridColor: 'rgba(48,54,61,0.6)',
+      hide_top_toolbar: false,
+      hide_legend: false,
+      allow_symbol_change: false,
+      save_image: false,
+      withdateranges: false,
+    });
+    wrapper.appendChild(script);
+    container.appendChild(wrapper);
+  }
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadTradingViewWidget(btn.dataset.range, btn.dataset.interval);
+    });
+  });
+
+  // ============================================================
+  //  Init
+  // ============================================================
+  function init() {
+    const now = new Date();
+    document.getElementById('update-time').textContent =
+      `마지막 업데이트: ${now.toLocaleString('ko-KR')}`;
+
+    drawGauge(null);
+    fetchFearGreed();
+    fetchHighYieldSpread();
+
+    if (!FRED_API_KEY) {
+      document.getElementById('api-notice').style.display = 'block';
+      ['dgs2', 'dgs10', 'dgs30'].forEach(id => {
+        const el = document.getElementById(id);
+        el.textContent = '--';
+        el.classList.remove('state-loading');
+      });
+    } else {
+      fetchFRED('DGS2',  'dgs2',  v => v.toFixed(2) + '%');
+      fetchFRED('DGS10', 'dgs10', v => v.toFixed(2) + '%');
+      fetchFRED('DGS30', 'dgs30', v => v.toFixed(2) + '%');
+    }
+
+    loadTradingViewWidget('1D', '1');
+  }
+
+  init();
+</script>
+</body>
+</html>
